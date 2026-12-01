@@ -14,6 +14,7 @@ struct VaultHomeView: View {
     @State private var importing = false
     @State private var detailItem: VaultItem?
     @State private var alertText: String?
+    @State private var showWeibo = false
 
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: 104), spacing: 8)]
@@ -49,10 +50,17 @@ struct VaultHomeView: View {
             .navigationTitle("Left+")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
+                    HStack(spacing: 14) {
+                        Button {
+                            showSettings = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        Button {
+                            showWeibo = true
+                        } label: {
+                            Image(systemName: "globe.asia.australia")
+                        }
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -76,6 +84,9 @@ struct VaultHomeView: View {
                         .padding(20)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
+            }
+            .fullScreenCover(isPresented: $showWeibo) {
+                WeiboSheetView()
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
