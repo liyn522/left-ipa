@@ -37,3 +37,14 @@
 "新密码（4–8 位数字）" = "New passcode (4–8 digits)";
 "再输一次" = "Repeat passcode";
 "修改密码" = "Change passcode";
+
+/* —— 补全遗漏 —— */
+"%lld 个" = "%lld items";
+"两次输入不一致或长度不足 4 位" = "Passcodes don't match or are shorter than 4 digits";
+"两次输入不一致，请重新确认" = "Passcodes don't match, please try again";
+"加解密失败" = "Encryption failed";
+"密码用于进入 Left+ 隐私空间。第一次打开时会先看到计算器，输入密码加「=」即可解锁。" = "This passcode unlocks your Left+ vault. On launch you'll see a calculator — type the passcode and press = to enter.";
+"文件已丢失" = "File is missing";
+"暂不支持这种格式" = "This format isn't supported yet";
+"确认刚才输入的密码。" = "Re-enter the passcode you just typed.";
+"解锁 Left+ 隐私空间" = "Unlock Left+ Vault";
