@@ -1,58 +1,73 @@
 import SwiftUI
+import SafariServices
 import WebKit
 
-/// Left+ 内置的微博入口：用 WKWebView 直接加载微博网页版（m.weibo.cn）。
-/// 登录态通过默认 WKWebsiteDataStore 持久化，和隐私空间互不干扰。
+/// Left+ 内置的微博入口。
+/// 默认走 SFSafariViewController：用的是系统 Safari 内核和 cookie 库，
+/// 微博的访客校验（Sina Visitor System）和登录都能正常过，登录态也会保留。
+/// 如果系统 Safari 模式不可用，退回 WKWebView 内置模式。
 struct WeiboSheetView: View {
 
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var browser = BrowserState()
+    @State private var useBuiltin = false
 
-    private let home = URL(string: "https://m.weibo.cn")!
+    private let home = URL(string: "https://m.weibo.cn/")!
 
     var body: some View {
         NavigationStack {
-            WebView(url: home, browser: browser)
-                .navigationTitle("微博")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("关闭") { dismiss() }
-                    }
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        Button { browser.goBack() } label: { Image(systemName: "chevron.left") }
-                            .disabled(!browser.canGoBack)
-                        Spacer()
-                        Button { browser.goForward() } label: { Image(systemName: "chevron.right") }
-                            .disabled(!browser.canGoForward)
-                        Spacer()
-                        Button { browser.reload() } label: { Image(systemName: "arrow.clockwise") }
-                        Spacer()
-                        Button { browser.loadHome() } label: { Image(systemName: "house") }
-                    }
+            Group {
+                if useBuiltin {
+                    WebView(url: home, browser: BrowserState())
+                } else {
+                    SafariView(url: home)
+                        .ignoresSafeArea(edges: .bottom)
                 }
-                .overlay(alignment: .top) {
-                    if browser.isLoading {
-                        ProgressView()
-                            .padding(8)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .padding(.top, 8)
-                    }
+            }
+            .navigationTitle("微博")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("关闭") { dismiss() }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(useBuiltin ? "用 Safari 内核" : "内置模式") {
+                        useBuiltin.toggle()
+                    }
+                    .font(.footnote)
+                }
+            }
         }
     }
+}
+
+struct SafariView: UIViewControllerRepresentable {
+
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let config = SFSafariViewController.Configuration()
+        config.entersReaderIfAvailable = false
+        config.barCollapsingEnabled = true
+        let controller = SFSafariViewController(url: url, configuration: config)
+        controller.dismissButtonStyle = .close
+        controller.preferredControlTintColor = .systemBlue
+        return controller
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
 final class BrowserState: ObservableObject {
     @Published var canGoBack = false
     @Published var canGoForward = false
     @Published var isLoading = false
+    @Published var lastError: String?
     weak var web: WKWebView?
 
     func goBack() { web?.goBack() }
     func goForward() { web?.goForward() }
     func reload() { web?.reload() }
-    func loadHome() { web?.load(URLRequest(url: URL(string: "https://m.weibo.cn")!)) }
+    func loadHome() { web?.load(URLRequest(url: URL(string: "https://m.weibo.cn/")!)) }
 }
 
 struct WebView: UIViewRepresentable {
@@ -69,7 +84,6 @@ struct WebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
-        webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
         browser.web = webView
         webView.load(URLRequest(url: url))
         return webView
@@ -86,6 +100,7 @@ struct WebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             browser.isLoading = true
+            browser.lastError = nil
             sync(webView)
         }
 
@@ -96,11 +111,13 @@ struct WebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             browser.isLoading = false
+            browser.lastError = error.localizedDescription
             sync(webView)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             browser.isLoading = false
+            browser.lastError = error.localizedDescription
             sync(webView)
         }
 
