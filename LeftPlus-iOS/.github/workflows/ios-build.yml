@@ -1,0 +1,39 @@
+name: Build Left+ (unsigned IPA)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build (no signing)
+        run: |
+          xcodebuild \
+            -project LeftPlus.xcodeproj \
+            -target LeftPlus \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT=build/Products \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p out Payload
+          cp -R build/Products/Release-iphoneos/LeftPlus.app Payload/
+          zip -qr out/LeftPlus-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeftPlus-unsigned-ipa
+          path: out/LeftPlus-unsigned.ipa
