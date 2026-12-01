@@ -42,17 +42,37 @@ jobs:
           cd ..
           ls -l LeftPlus_unsigned.ipa
 
+      - name: 生成多开副本（不同 Bundle ID）
+        run: |
+          cd LeftPlus-iOS
+          rm -rf multi && mkdir -p multi
+          for i in 1 2 3; do
+            APP="multi/p$i/Payload/LeftPlus.app"
+            mkdir -p "multi/p$i/Payload"
+            cp -R build/Products/Release-iphoneos/LeftPlus.app "multi/p$i/Payload/"
+            if [ "$i" != "1" ]; then
+              /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.leftplus.vault.multi$i" "$APP/Info.plist"
+              /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Left+ $i" "$APP/Info.plist"
+            fi
+            ( cd "multi/p$i" && zip -qry "../LeftPlus_multi$i.ipa" Payload )
+          done
+          ls -l multi/*.ipa
+
       - uses: actions/upload-artifact@v4
         with:
-          name: LeftPlus-unsigned-ipa
-          path: LeftPlus-iOS/LeftPlus_unsigned.ipa
+          name: LeftPlus-ipa-all
+          path: |
+            LeftPlus-iOS/LeftPlus_unsigned.ipa
+            LeftPlus-iOS/multi/*.ipa
           if-no-files-found: error
 
       - name: Commit IPA back
         run: |
           cp LeftPlus-iOS/LeftPlus_unsigned.ipa ./LeftPlus_unsigned.ipa
+          cp LeftPlus-iOS/multi/LeftPlus_multi2.ipa ./LeftPlus_multi2.ipa
+          cp LeftPlus-iOS/multi/LeftPlus_multi3.ipa ./LeftPlus_multi3.ipa
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add LeftPlus_unsigned.ipa
+          git add LeftPlus_unsigned.ipa LeftPlus_multi2.ipa LeftPlus_multi3.ipa
           git commit -m "build: Left+ unsigned ipa" || echo "no change"
           git push
