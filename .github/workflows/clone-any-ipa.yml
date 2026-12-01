@@ -1,0 +1,48 @@
+name: clone-any-ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa:
+        description: '仓库根目录下的 ipa 文件名，如 weibo.ipa'
+        required: true
+        default: 'input.ipa'
+      prefix:
+        description: '输出前缀（英文），如 Weibo'
+        required: true
+        default: 'Clone'
+      count:
+        description: '额外生成几份副本（2 = 出 2 份）'
+        required: true
+        default: '2'
+
+permissions:
+  contents: write
+
+jobs:
+  clone:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 生成副本
+        run: |
+          set -e
+          SUF=$(python3 -c "print(' '.join(str(i) for i in range(2, 2+int('${{ inputs.count }}'))) )")
+          python3 Tools/clone_ipa.py "${{ inputs.ipa }}" "${{ inputs.prefix }}" $SUF
+          ls -l clones/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.prefix }}-clones
+          path: clones/*.ipa
+          if-no-files-found: error
+
+      - name: 提交回仓库
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add clones/*.ipa
+          git commit -m "clone: ${{ inputs.prefix }}" || echo "no change"
+          git push
